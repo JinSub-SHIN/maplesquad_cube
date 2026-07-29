@@ -1,9 +1,21 @@
 :root {
-  font-family: 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
-  line-height: 1.5;
+  --bg: #eef3f1;
+  --bg-deep: #d7e4df;
+  --ink: #14201c;
+  --ink-soft: #3d4f48;
+  --brand: #0f6b5c;
+  --brand-deep: #0a4d42;
+  --accent: #c45c26;
+  --line: rgba(20, 32, 28, 0.12);
+  --surface: rgba(255, 255, 255, 0.55);
+  --font-display: 'Bricolage Grotesque', 'IBM Plex Sans KR', sans-serif;
+  --font-body: 'IBM Plex Sans KR', sans-serif;
+  --shadow-soft: 0 18px 40px rgba(15, 40, 34, 0.08);
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--font-body);
+  line-height: 1.55;
   font-weight: 400;
-  color: #1a1a1a;
-  background-color: #f7f8fa;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -14,12 +26,30 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(15, 107, 92, 0.16), transparent 60%),
+    radial-gradient(900px 500px at -10% 20%, rgba(196, 92, 38, 0.1), transparent 55%),
+    linear-gradient(180deg, #f4f8f6 0%, var(--bg) 40%, #e7efeb 100%);
 }
 
 #root {
   min-height: 100vh;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
 }
