@@ -17,13 +17,12 @@ export type CubeOptionType = {
   category: OptionCategory
 }
 
-/** cube_result 테이블 행 */
+/** cube_result 테이블 행 — 옵션 종류만 저장 (수치는 없음) */
 export type CubeResult = {
   id: number
   equipment_type: EquipmentType
   rarity: Rarity
   option_type_id: number
-  value: number
   created_at: string
 }
 

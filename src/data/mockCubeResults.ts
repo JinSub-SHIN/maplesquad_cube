@@ -7,7 +7,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 5,
-    value: 11,
     created_at: '2026-07-20T01:00:00+09:00',
   },
   {
@@ -15,7 +14,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 10,
-    value: 1,
     created_at: '2026-07-20T01:00:00+09:00',
   },
   {
@@ -23,7 +21,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 1,
-    value: 280,
     created_at: '2026-07-20T01:05:00+09:00',
   },
   {
@@ -31,7 +28,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 1,
-    value: 225,
     created_at: '2026-07-20T01:05:00+09:00',
   },
   {
@@ -39,7 +35,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 6,
-    value: 3,
     created_at: '2026-07-21T10:12:00+09:00',
   },
   {
@@ -47,7 +42,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 5,
-    value: 12,
     created_at: '2026-07-21T10:12:00+09:00',
   },
   {
@@ -55,7 +49,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 6,
-    value: 6,
     created_at: '2026-07-21T10:12:00+09:00',
   },
   {
@@ -63,7 +56,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'LEGENDARY',
     option_type_id: 6,
-    value: 6,
     created_at: '2026-07-22T08:30:00+09:00',
   },
   {
@@ -71,7 +63,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'LEGENDARY',
     option_type_id: 8,
-    value: 8,
     created_at: '2026-07-22T08:30:00+09:00',
   },
   {
@@ -79,7 +70,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'GLOVE',
     rarity: 'UNIQUE',
     option_type_id: 4,
-    value: 9,
     created_at: '2026-07-22T14:00:00+09:00',
   },
   {
@@ -87,7 +77,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'GLOVE',
     rarity: 'UNIQUE',
     option_type_id: 3,
-    value: 11,
     created_at: '2026-07-22T14:00:00+09:00',
   },
   {
@@ -95,7 +84,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'HAT',
     rarity: 'UNIQUE',
     option_type_id: 10,
-    value: 1,
     created_at: '2026-07-23T09:00:00+09:00',
   },
   {
@@ -103,7 +91,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'HAT',
     rarity: 'UNIQUE',
     option_type_id: 12,
-    value: 20,
     created_at: '2026-07-23T09:00:00+09:00',
   },
   {
@@ -111,7 +98,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'SHOES',
     rarity: 'UNIQUE',
     option_type_id: 1,
-    value: 340,
     created_at: '2026-07-24T11:20:00+09:00',
   },
   {
@@ -119,7 +105,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'SHOES',
     rarity: 'UNIQUE',
     option_type_id: 5,
-    value: 11,
     created_at: '2026-07-24T11:20:00+09:00',
   },
   {
@@ -127,7 +112,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 6,
-    value: 3,
     created_at: '2026-07-25T16:40:00+09:00',
   },
   {
@@ -135,7 +119,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 6,
-    value: 9,
     created_at: '2026-07-25T16:40:00+09:00',
   },
   {
@@ -143,7 +126,6 @@ export const MOCK_CUBE_RESULTS: CubeResult[] = [
     equipment_type: 'WEAPON',
     rarity: 'UNIQUE',
     option_type_id: 6,
-    value: 3,
     created_at: '2026-07-25T16:40:00+09:00',
   },
 ]

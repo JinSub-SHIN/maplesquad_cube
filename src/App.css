@@ -565,7 +565,7 @@
 .share__crop-frame {
   --crop-aspect: 270 / 335;
   position: relative;
-  width: min(100%, 280px);
+  width: min(100%, 420px);
   margin: 0 auto;
   aspect-ratio: var(--crop-aspect);
   border-radius: 10px;
@@ -579,7 +579,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   background: #0b1f1a;
 }
 .share__after-box {
@@ -1156,6 +1156,13 @@
 .results__option-name {
   display: block;
   font-weight: 600;
+}
+
+.results__option-sub {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8em;
+  opacity: 0.65;
 }
 
 .results__option-code {

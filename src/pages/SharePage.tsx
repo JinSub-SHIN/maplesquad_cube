@@ -14,6 +14,7 @@ import {
 } from '../data/cubeOptions'
 import { CAPTURE_EXAMPLE } from '../data/captureExample'
 import {
+  getAfterRegionInCrop,
   nudgeRegion,
   resolveAfterRegion,
   type AbsoluteRegion,
@@ -23,7 +24,6 @@ import {
   drawRegionToExampleCanvas,
   EXAMPLE_HEIGHT,
   EXAMPLE_WIDTH,
-  fitRegionToExampleAspect,
 } from '../lib/exampleCrop'
 import { computeFrameHash, hashDistance } from '../lib/frameHash'
 import { recognizeAfterOptions } from '../lib/ocrWorker'
@@ -109,8 +109,10 @@ function SharePage() {
   const pendingHashRef = useRef('')
   const stableCountRef = useRef(0)
   const lastFingerprintRef = useRef('')
+  const forceSaveRef = useRef(false)
   const busyRef = useRef(false)
   const monitorRef = useRef(false)
+  const runExampleOcrRef = useRef<() => Promise<void>>(async () => {})
 
   const [status, setStatus] = useState<ShareStatus>('idle')
   const [errorMessage, setErrorMessage] = useState('')
@@ -134,6 +136,8 @@ function SharePage() {
   const [exampleOcrOptions, setExampleOcrOptions] = useState<
     ParsedAfterOption[]
   >([])
+  const [exampleOcrTried, setExampleOcrTried] = useState(false)
+  const [lastAfterBox, setLastAfterBox] = useState<AbsoluteRegion | null>(null)
   const [afterOverride, setAfterOverride] = useState<AbsoluteRegion | null>(
     null,
   )
@@ -240,6 +244,7 @@ function SharePage() {
     pendingHashRef.current = ''
     stableCountRef.current = 0
     lastFingerprintRef.current = ''
+    forceSaveRef.current = false
     busyRef.current = false
     setDetectStatus('idle')
     setLastRawText('')
@@ -400,6 +405,7 @@ function SharePage() {
     if (!exampleDemo || !region) return undefined
 
     let cancelled = false
+    let autoTimer = 0
 
     const load = async () => {
       try {
@@ -421,6 +427,10 @@ function SharePage() {
         setDetectedRarity(detected ?? CAPTURE_EXAMPLE.rarity)
         placeCropOverlays()
         window.setTimeout(() => placeCropOverlays(), 50)
+
+        autoTimer = window.setTimeout(() => {
+          if (!cancelled) void runExampleOcrRef.current()
+        }, 150)
       } catch (err) {
         console.error(err)
         setErrorMessage('예시 이미지를 불러오지 못했습니다.')
@@ -430,6 +440,7 @@ function SharePage() {
     void load()
     return () => {
       cancelled = true
+      if (autoTimer) window.clearTimeout(autoTimer)
     }
   }, [exampleDemo, region, placeCropOverlays])
 
@@ -439,6 +450,7 @@ function SharePage() {
     setSelecting(false)
     setExampleDemo(true)
     setExampleOcrOptions([])
+    setExampleOcrTried(false)
     setLastRawText('')
     setDetectedRolls([])
     setDetectedRarity(CAPTURE_EXAMPLE.rarity)
@@ -452,16 +464,60 @@ function SharePage() {
     })
   }, [resetDetectState])
 
-  const runExampleOcr = useCallback(async () => {
+  const ensureExampleOnCanvas = useCallback(async () => {
     const canvas = cropCanvasRef.current
-    if (!canvas || canvas.width < 2) return
+    if (!canvas) return null
+
+    if (canvas.width >= 2 && canvas.height >= 2) {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      if (ctx) {
+        const sample = ctx.getImageData(
+          Math.floor(canvas.width / 2),
+          Math.floor(canvas.height / 2),
+          1,
+          1,
+        ).data
+        if (sample[0] + sample[1] + sample[2] > 0 || sample[3] > 0) {
+          return canvas
+        }
+      }
+    }
+
+    const img = new Image()
+    img.src = CAPTURE_EXAMPLE.src
+    await img.decode()
+    canvas.width = CAPTURE_EXAMPLE.width
+    canvas.height = CAPTURE_EXAMPLE.height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0)
+    placeCropOverlays()
+    return canvas
+  }, [placeCropOverlays])
+
+  const runExampleOcr = useCallback(async () => {
+    if (busyRef.current) return
 
     busyRef.current = true
     setDetectStatus('reading')
     setOcrReady(true)
+    setExampleOcrTried(true)
+    setErrorMessage('')
+    // 미세조정·오탐 박스 버리고 실측 비율로 고정
+    setAfterOverride(null)
+    afterOverrideRef.current = null
     try {
-      const after = getActiveAfterRegion()
-      if (!after) return
+      const canvas = await ensureExampleOnCanvas()
+      if (!canvas || canvas.width < 2) {
+        setErrorMessage('예시 캔버스가 준비되지 않았습니다.')
+        setDetectStatus('idle')
+        return
+      }
+
+      const after = getAfterRegionInCrop(canvas.width, canvas.height)
+      setLastAfterBox(after)
+      placeCropOverlays()
+
       const text = await recognizeAfterOptions(canvas, after)
       setLastRawText(text)
       const options = parseAfterOcrText(text)
@@ -469,12 +525,18 @@ function SharePage() {
       setDetectStatus('ready')
     } catch (err) {
       console.error(err)
-      setErrorMessage('예시 OCR에 실패했습니다.')
+      setErrorMessage(
+        '예시 OCR에 실패했습니다. 페이지를 새로고침 후 다시 시도해 주세요.',
+      )
       setDetectStatus('idle')
     } finally {
       busyRef.current = false
     }
-  }, [getActiveAfterRegion])
+  }, [ensureExampleOnCanvas, placeCropOverlays])
+
+  useEffect(() => {
+    runExampleOcrRef.current = runExampleOcr
+  }, [runExampleOcr])
 
   const equipmentRef = useRef(equipment)
   const detectedRarityRef = useRef(detectedRarity)
@@ -523,7 +585,11 @@ function SharePage() {
 
       setLatestOptions(options)
 
-      if (fingerprint === lastFingerprintRef.current) {
+      // 화면 변화 후 OCR이면 옵션 종류가 같아도 한 판으로 기록
+      // (수치는 보지 않으므로 HP+HP 연속도 등장 횟수에 포함)
+      const forceSave = forceSaveRef.current
+      forceSaveRef.current = false
+      if (!forceSave && fingerprint === lastFingerprintRef.current) {
         setDetectStatus('ready')
         return
       }
@@ -589,6 +655,7 @@ function SharePage() {
           lastHashRef.current = hash
           pendingHashRef.current = ''
           stableCountRef.current = 0
+          forceSaveRef.current = true
           void runOcrOnce()
         }
       } else {
@@ -670,7 +737,7 @@ function SharePage() {
       return
     }
 
-    const next = fitRegionToExampleAspect(normalizeRect(start, current))
+    const next = normalizeRect(start, current)
     if (next.width < 8 || next.height < 8) {
       setDraftRegion(null)
       return
@@ -810,8 +877,8 @@ function SharePage() {
               <p className="share__example-answer-title">AFTER 영역 정답 예시</p>
               <p>등급: {CAPTURE_EXAMPLE.rarityLabel}</p>
               <ul>
-                {CAPTURE_EXAMPLE.afterLines.map((line) => (
-                  <li key={line}>{line}</li>
+                {CAPTURE_EXAMPLE.afterLines.map((line, index) => (
+                  <li key={`${line}-${index}`}>{line}</li>
                 ))}
               </ul>
               <button
@@ -970,10 +1037,10 @@ function SharePage() {
                   {exampleDemo ? '예시 큐브 창 (테스트)' : '지정된 큐브 창'}
                 </h2>
                 <p className="share__crop-meta">
-                  분석 고해상도(2~3×)
+                  분석 원본 비율 유지
                   {exampleDemo
                     ? ' · 예시'
-                    : ` · 원본 ${Math.round(region.width)}×${Math.round(region.height)}`}
+                    : ` · ${Math.round(region.width)}×${Math.round(region.height)}`}
                   {monitoring ? ` · ${detectLabel[detectStatus]}` : ''}
                 </p>
               </div>
@@ -981,7 +1048,9 @@ function SharePage() {
                 className="share__crop-frame"
                 style={
                   {
-                    '--crop-aspect': `${EXAMPLE_WIDTH} / ${EXAMPLE_HEIGHT}`,
+                    '--crop-aspect': exampleDemo
+                      ? `${EXAMPLE_WIDTH} / ${EXAMPLE_HEIGHT}`
+                      : `${region.width} / ${region.height}`,
                   } as CSSProperties
                 }
               >
@@ -1117,12 +1186,12 @@ function SharePage() {
               {exampleDemo && (
                 <div className="share__example-compare">
                   <div>
-                    <h3>정답 (예시 AFTER)</h3>
+                    <h3>정답 (예시 AFTER · 종류만)</h3>
                     <p>등급: {CAPTURE_EXAMPLE.rarityLabel}</p>
                     <ul>
-                      {CAPTURE_EXAMPLE.afterOptions.map((option) => (
-                        <li key={`${option.value}-${option.raw}`}>
-                          {option.name} · {option.value}
+                      {CAPTURE_EXAMPLE.afterOptions.map((option, index) => (
+                        <li key={`${option.label}-${index}`}>
+                          {option.label}
                         </li>
                       ))}
                     </ul>
@@ -1135,16 +1204,42 @@ function SharePage() {
                         ? RARITY_LABEL[detectedRarity]
                         : '없음'}
                     </p>
-                    {exampleOcrOptions.length === 0 ? (
-                      <p className="share__muted">아직 OCR을 실행하지 않았습니다.</p>
-                    ) : (
+                    {detectStatus === 'reading' ? (
+                      <p className="share__muted">
+                        OCR 인식 중… (첫 실행은 모델 로딩으로 수 초 걸릴 수
+                        있어요)
+                      </p>
+                    ) : exampleOcrOptions.length > 0 ? (
                       <ul>
-                        {exampleOcrOptions.map((option) => (
-                          <li key={`${option.option_type_id}-${option.value}-${option.raw}`}>
-                            {option.name} · {option.value}
+                        {exampleOcrOptions.map((option, index) => (
+                          <li key={`${option.label}-${index}-${option.raw}`}>
+                            {option.label}
                           </li>
                         ))}
                       </ul>
+                    ) : exampleOcrTried ? (
+                      <p className="share__muted">
+                        옵션을 읽지 못했습니다. 아래 OCR 원문과 AFTER 박스 위치를
+                        확인해 주세요.
+                      </p>
+                    ) : (
+                      <p className="share__muted">
+                        예시 이미지 준비 후 자동으로 실행됩니다.
+                      </p>
+                    )}
+                    {lastAfterBox && (
+                      <p className="share__muted" style={{ marginTop: 8 }}>
+                        AFTER 박스: {lastAfterBox.x},{lastAfterBox.y}{' '}
+                        {lastAfterBox.width}×{lastAfterBox.height}
+                        {cropCanvasRef.current
+                          ? ` / 캔버스 ${cropCanvasRef.current.width}×${cropCanvasRef.current.height}`
+                          : ''}
+                      </p>
+                    )}
+                    {lastRawText && exampleDemo && (
+                      <p className="share__muted" style={{ marginTop: 8 }}>
+                        원문: {lastRawText}
+                      </p>
                     )}
                     <button
                       type="button"
@@ -1152,7 +1247,9 @@ function SharePage() {
                       disabled={detectStatus === 'reading'}
                       onClick={() => void runExampleOcr()}
                     >
-                      예시 AFTER OCR 실행
+                      {detectStatus === 'reading'
+                        ? '인식 중…'
+                        : '예시 AFTER OCR 실행'}
                     </button>
                   </div>
                 </div>
@@ -1179,7 +1276,7 @@ function SharePage() {
                   </select>
                 </label>
                 <div className="share__field share__field--grow">
-                  <span>등급 · 큐브 값</span>
+                  <span>등급 · 옵션</span>
                   <div className="share__detect-result">
                     <p
                       className={`share__rarity-detected${
@@ -1194,11 +1291,9 @@ function SharePage() {
                     </p>
                     {latestOptions.length > 0 ? (
                       <ul className="share__latest-options" aria-live="polite">
-                        {latestOptions.map((option) => (
-                          <li
-                            key={`${option.option_type_id}-${option.value}-${option.raw}`}
-                          >
-                            {option.name} {option.value}
+                        {latestOptions.map((option, index) => (
+                          <li key={`${option.label}-${index}-${option.raw}`}>
+                            {option.label}
                           </li>
                         ))}
                       </ul>
@@ -1331,9 +1426,9 @@ function SharePage() {
                       </time>
                     </div>
                     <ul className="share__log-options">
-                      {roll.options.map((option) => (
-                        <li key={`${roll.id}-${option.option_type_id}-${option.value}`}>
-                          {option.name} · {option.value}
+                      {roll.options.map((option, index) => (
+                        <li key={`${roll.id}-${option.label}-${index}`}>
+                          {option.label}
                         </li>
                       ))}
                     </ul>
@@ -1356,12 +1451,8 @@ function SharePage() {
               권장합니다.
             </li>
             <li>
-              지정한 POTENTIAL 창은 확대와 관계없이{' '}
-              <strong>고해상도(원본 비율 2~3×)</strong>로 맞춰 OCR합니다.
-            </li>
-            <li>
-              영역 지정 시 예시 이미지와 같은 비율로 맞춰지고, 미리보기도
-              창에 딱 맞게 표시됩니다.
+              지정한 POTENTIAL 창은 <strong>드래그한 비율 그대로</strong> 분석합니다.
+              창 전체가 보이게 감싸 주세요.
             </li>
             <li>
               화면을 <strong>휠/버튼으로 확대</strong>한 뒤 영역을 지정하세요.

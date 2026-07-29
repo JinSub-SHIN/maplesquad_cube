@@ -45,7 +45,8 @@ function HomePage() {
               함께 모아 밝혀냅니다
             </h1>
             <p className="hero__desc">
-              화면공유로 쌓인 큐브 결과를 수집해 실제 확률을 분석하는 플랫폼입니다.
+              화면공유로 AFTER 옵션 종류를 모아, 옵션 등장 확률을 분석하는
+              플랫폼입니다.
             </p>
             <div className="hero__actions">
               <a className="btn btn--ghost" href="#how">
