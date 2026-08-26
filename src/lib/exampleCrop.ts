@@ -5,29 +5,22 @@ export type CropRegion = {
   height: number
 }
 
-/** 레거시 예시 비율 (미리보기 기본값용) */
+/** 예시 이미지 기준 크기 (예시 모드 전용) */
 export const EXAMPLE_WIDTH = 270
 export const EXAMPLE_HEIGHT = 335
 export const EXAMPLE_ASPECT = EXAMPLE_WIDTH / EXAMPLE_HEIGHT
 
 /**
- * 지정 ROI를 분석용 캔버스로 복사합니다.
- * - 사용자가 잡은 비율을 그대로 유지 (찌그러짐/강제 크롭 없음)
- * - 너무 작으면 키우고, 너무 크면 상한으로 줄임 (OCR용)
+ * 지정한 영역을 원본 픽셀 그대로 캔버스에 복사합니다.
+ * 리사이즈·크롭 없음.
  */
 export function drawRegionToExampleCanvas(
   canvas: HTMLCanvasElement,
   source: CanvasImageSource,
   region: CropRegion,
 ): { width: number; height: number } {
-  const srcW = Math.max(1, region.width)
-  const srcH = Math.max(1, region.height)
-  const aspect = srcW / srcH
-
-  const minH = 500
-  const maxH = 1005
-  const height = Math.round(Math.min(maxH, Math.max(minH, srcH)))
-  const width = Math.round(height * aspect)
+  const width = Math.max(1, Math.round(region.width))
+  const height = Math.max(1, Math.round(region.height))
 
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width
@@ -35,16 +28,15 @@ export function drawRegionToExampleCanvas(
   }
 
   const ctx = canvas.getContext('2d')
-  if (ctx && region.width > 1 && region.height > 1) {
-    ctx.imageSmoothingEnabled = srcH > height
-    ctx.imageSmoothingQuality = 'high'
+  if (ctx && width > 1 && height > 1) {
+    ctx.imageSmoothingEnabled = false
     ctx.clearRect(0, 0, width, height)
     ctx.drawImage(
       source,
-      region.x,
-      region.y,
-      region.width,
-      region.height,
+      Math.round(region.x),
+      Math.round(region.y),
+      width,
+      height,
       0,
       0,
       width,

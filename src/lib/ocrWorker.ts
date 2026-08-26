@@ -2,7 +2,7 @@ import { createWorker, PSM, type Worker } from 'tesseract.js'
 import type { AbsoluteRegion } from './afterRegion'
 import { matchOptionByTemplate } from './optionTemplateMatch'
 
-/** OCR 전 확대 배율 (2~3배가 효과 큼) */
+/** OCR 전 확대 배율 */
 export const OCR_SCALE = 3
 
 let workerPromise: Promise<Worker> | null = null
@@ -15,7 +15,7 @@ export async function getOcrWorker(): Promise<Worker> {
         gzip: false,
       })
       await worker.setParameters({
-        tessedit_pageseg_mode: PSM.SINGLE_LINE,
+        tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
         preserve_interword_spaces: '1',
       })
       return worker
@@ -28,9 +28,7 @@ export async function getOcrWorker(): Promise<Worker> {
 }
 
 /**
- * OCR용 크롭 3배 확대
- * canvas.width = cropWidth * scale
- * canvas.height = cropHeight * scale
+ * AFTER 박스 영역 전체를 OCR용으로 확대 복사
  */
 export function prepareAfterCanvas(
   source: HTMLCanvasElement,
@@ -81,21 +79,6 @@ function splitFixedLines(
   return bands
 }
 
-async function ocrSingleLine(
-  worker: Worker,
-  canvas: HTMLCanvasElement,
-): Promise<string> {
-  await worker.setParameters({
-    tessedit_pageseg_mode: PSM.SINGLE_LINE,
-    preserve_interword_spaces: '1',
-    tessedit_char_whitelist: '',
-  })
-  const {
-    data: { text },
-  } = await worker.recognize(canvas)
-  return text.replace(/\s+/g, ' ').trim()
-}
-
 function isJunkLine(text: string): boolean {
   const t = text.trim()
   if (!t) return true
@@ -104,31 +87,66 @@ function isJunkLine(text: string): boolean {
   return false
 }
 
+function normalizeOcrText(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => !isJunkLine(line))
+    .join('\n')
+}
+
+/** OCR 직전 입력 이미지 다운로드 (디버그용) */
+function downloadOcrInputImage(canvas: HTMLCanvasElement, tag = 'ocr') {
+  try {
+    const a = document.createElement('a')
+    a.href = canvas.toDataURL('image/png')
+    a.download = `${tag}-${Date.now()}.png`
+    a.click()
+  } catch (err) {
+    console.warn('OCR 디버그 이미지 저장 실패', err)
+  }
+}
+
 /**
- * AFTER 옵션 인식
- * 1) 줄 단위 템플릿 매칭 (메이플 폰트는 Tesseract가 거의 못 읽음)
- * 2) 실패 시 3배 확대 OCR 폴백
+ * 이미지 속 AFTER UI 박스 전체를 OCR 대상으로 인식합니다.
+ * 1) 줄 단위 템플릿 매칭 (가능하면)
+ * 2) 실패 시 AFTER 박스 전체 3배 확대 OCR
  */
 export async function recognizeAfterOptions(
   source: HTMLCanvasElement,
   region: AbsoluteRegion,
 ): Promise<string> {
-  const bands = splitFixedLines(region, 2)
-  const lines: string[] = []
+  // OCR에 넣을 AFTER 박스 이미지 (확대본) — 인식 직전에 다운로드
+  const prepared = prepareAfterCanvas(source, region, OCR_SCALE)
+  downloadOcrInputImage(prepared, 'ocr-after')
 
+  // AFTER 박스 안을 2줄로 나눠 템플릿 시도
+  const bands = splitFixedLines(region, 2)
+  const templateLines: string[] = []
+  let templateOk = true
   for (const band of bands) {
     const matched = await matchOptionByTemplate(source, band)
-    if (matched) {
-      lines.push(matched.name)
-      continue
+    if (!matched) {
+      templateOk = false
+      break
     }
-
-    // 폴백: 3배 확대 후 OCR
-    const worker = await getOcrWorker()
-    const prepared = prepareAfterCanvas(source, band, OCR_SCALE)
-    const text = await ocrSingleLine(worker, prepared)
-    if (!isJunkLine(text)) lines.push(text)
+    templateLines.push(matched.name)
+  }
+  if (templateOk && templateLines.length > 0) {
+    return templateLines.join('\n')
   }
 
-  return lines.join('\n')
+  // AFTER 박스 전체 OCR
+  const worker = await getOcrWorker()
+  await worker.setParameters({
+    tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+    preserve_interword_spaces: '1',
+    tessedit_char_whitelist: '',
+  })
+
+  const {
+    data: { text },
+  } = await worker.recognize(prepared)
+
+  return normalizeOcrText(text)
 }

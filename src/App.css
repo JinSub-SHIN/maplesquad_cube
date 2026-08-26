@@ -565,11 +565,11 @@
 .share__crop-frame {
   --crop-aspect: 270 / 335;
   position: relative;
-  width: min(100%, 420px);
+  width: fit-content;
+  max-width: 100%;
   margin: 0 auto;
-  aspect-ratio: var(--crop-aspect);
   border-radius: 10px;
-  overflow: hidden;
+  overflow: visible;
   background: #0b1f1a;
   border: 1px solid rgba(15, 107, 92, 0.25);
   box-shadow: 0 10px 28px rgba(11, 31, 26, 0.14);
@@ -577,8 +577,10 @@
 
 .share__crop-canvas {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 560px);
+  max-height: min(70vh, 720px);
   object-fit: contain;
   background: #0b1f1a;
 }

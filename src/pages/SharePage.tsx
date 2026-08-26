@@ -3,7 +3,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { Link } from 'react-router-dom'
@@ -88,6 +87,45 @@ function formatZoom(zoom: number) {
   return `${Math.round(zoom * 100)}%`
 }
 
+/**
+ * video의 object-fit: contain 실제 영상 영역 (레터박스 제외)
+ */
+function getContainedVideoRect(video: HTMLVideoElement) {
+  const rect = video.getBoundingClientRect()
+  const videoW = video.videoWidth
+  const videoH = video.videoHeight
+  if (videoW < 1 || videoH < 1 || rect.width < 1 || rect.height < 1) {
+    return null
+  }
+
+  const videoAspect = videoW / videoH
+  const boxAspect = rect.width / rect.height
+  let contentWidth = rect.width
+  let contentHeight = rect.height
+  let offsetX = 0
+  let offsetY = 0
+
+  if (boxAspect > videoAspect) {
+    // 좌우 레터박스
+    contentWidth = rect.height * videoAspect
+    offsetX = (rect.width - contentWidth) / 2
+  } else if (boxAspect < videoAspect) {
+    // 상하 레터박스
+    contentHeight = rect.width / videoAspect
+    offsetY = (rect.height - contentHeight) / 2
+  }
+
+  return {
+    left: rect.left + offsetX,
+    top: rect.top + offsetY,
+    width: contentWidth,
+    height: contentHeight,
+    videoW,
+    videoH,
+  }
+}
+
+
 function SharePage() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -167,19 +205,20 @@ function SharePage() {
   const clientToVideoPoint = useCallback(
     (clientX: number, clientY: number): Point | null => {
       const video = videoRef.current
-      if (!video?.videoWidth || !video.videoHeight) return null
-      const rect = video.getBoundingClientRect()
-      if (rect.width < 1 || rect.height < 1) return null
+      if (!video) return null
+      const content = getContainedVideoRect(video)
+      if (!content) return null
+
       return {
         x: clamp(
-          ((clientX - rect.left) / rect.width) * video.videoWidth,
+          ((clientX - content.left) / content.width) * content.videoW,
           0,
-          video.videoWidth,
+          content.videoW,
         ),
         y: clamp(
-          ((clientY - rect.top) / rect.height) * video.videoHeight,
+          ((clientY - content.top) / content.height) * content.videoH,
           0,
-          video.videoHeight,
+          content.videoH,
         ),
       }
     },
@@ -189,15 +228,16 @@ function SharePage() {
   const regionToViewport = useCallback((target: Region): Region | null => {
     const video = videoRef.current
     const viewport = viewportRef.current
-    if (!video?.videoWidth || !video.videoHeight || !viewport) return null
-    const vr = video.getBoundingClientRect()
+    if (!video || !viewport) return null
+    const content = getContainedVideoRect(video)
+    if (!content) return null
     const pr = viewport.getBoundingClientRect()
-    if (vr.width < 1 || vr.height < 1) return null
+
     return {
-      x: vr.left - pr.left + (target.x / video.videoWidth) * vr.width,
-      y: vr.top - pr.top + (target.y / video.videoHeight) * vr.height,
-      width: (target.width / video.videoWidth) * vr.width,
-      height: (target.height / video.videoHeight) * vr.height,
+      x: content.left - pr.left + (target.x / content.videoW) * content.width,
+      y: content.top - pr.top + (target.y / content.videoH) * content.height,
+      width: (target.width / content.videoW) * content.width,
+      height: (target.height / content.videoH) * content.height,
     }
   }, [])
 
@@ -374,8 +414,7 @@ function SharePage() {
         region.width > 1 &&
         region.height > 1
       ) {
-        // 확대 여부와 무관하게 분석 캔버스로 정규화 (최소 2×)
-
+        // 지정 영역 원본 픽셀 그대로 복사 (리사이즈/크롭 없음)
         const { width: w, height: h } = drawRegionToExampleCanvas(
           canvas,
           video,
@@ -1037,23 +1076,12 @@ function SharePage() {
                   {exampleDemo ? '예시 큐브 창 (테스트)' : '지정된 큐브 창'}
                 </h2>
                 <p className="share__crop-meta">
-                  분석 원본 비율 유지
-                  {exampleDemo
-                    ? ' · 예시'
-                    : ` · ${Math.round(region.width)}×${Math.round(region.height)}`}
+                  원본 {Math.round(region.width)}×{Math.round(region.height)}
+                  {exampleDemo ? ' · 예시' : ''}
                   {monitoring ? ` · ${detectLabel[detectStatus]}` : ''}
                 </p>
               </div>
-              <div
-                className="share__crop-frame"
-                style={
-                  {
-                    '--crop-aspect': exampleDemo
-                      ? `${EXAMPLE_WIDTH} / ${EXAMPLE_HEIGHT}`
-                      : `${region.width} / ${region.height}`,
-                  } as CSSProperties
-                }
-              >
+              <div className="share__crop-frame">
                 <canvas ref={cropCanvasRef} className="share__crop-canvas" />
                 <div
                   ref={rarityOverlayRef}

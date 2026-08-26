@@ -3,15 +3,15 @@ import { CUBE_OPTION_TYPES } from '../data/cubeOptions'
 import type { CubeOptionType } from '../types/cube'
 
 /**
- * capture_example AFTER 박스(170,197,54×42) 2등분 줄.
- * 1줄은 선택(cyan), 2줄은 미선택(회색)이라 템플릿을 둘 다 둡니다.
+ * capture_example AFTER 감지 박스(~166,195,61×45) 2등분.
+ * 1줄 선택(cyan) / 2줄 미선택(회색) 템플릿.
  */
 const EXAMPLE_LINE_TEMPLATES: {
   code: string
   region: AbsoluteRegion
 }[] = [
-  { code: 'HP', region: { x: 170, y: 197, width: 54, height: 21 } },
-  { code: 'HP', region: { x: 170, y: 218, width: 54, height: 21 } },
+  { code: 'HP', region: { x: 166, y: 195, width: 61, height: 22 } },
+  { code: 'HP', region: { x: 166, y: 217, width: 61, height: 23 } },
 ]
 
 type TemplateBitmap = {
@@ -21,8 +21,8 @@ type TemplateBitmap = {
   bits: Float64Array
 }
 
-const TW = 54
-const TH = 21
+const TW = 61
+const TH = 22
 
 let templateCache: Promise<TemplateBitmap[]> | null = null
 
